@@ -142,4 +142,4 @@ Libraries, with pkg-config module names:
 
 ## License
 
-BSD-3-Clause. See [LICENSE](LICENSE).
+mozzarella is licensed under the BSD-3-Clause License - See [LICENSE](LICENSE) for details.
