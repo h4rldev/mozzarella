@@ -19,6 +19,7 @@ static const u8 jpeg_magic[3] = {0xff, 0xd8, 0xff};
 static const u8 webp_riff_magic[4] = {0x52, 0x49, 0x46, 0x46};
 static const u8 webp_tag_magic[4] = {0x57, 0x45, 0x42, 0x50};
 static const u8 nie_magic[4] = {0x6e, 0xc3, 0xaf, 0x45};
+static const u8 qoi_magic[4] = {0x71, 0x6f, 0x69, 0x66};
 static const u8 tga_footer_magic[18] = {
     0x54, 0x52, 0x55, 0x45, 0x56, 0x49, 0x53, 0x49, 0x4f,
     0x4e, 0x2d, 0x58, 0x46, 0x49, 0x4c, 0x45, 0x2e, 0x00,
@@ -54,6 +55,11 @@ static const mozzarella_codec_t nie_codec = {
     .decode = mozzarella_codec_nie_decode,
 };
 
+static const mozzarella_codec_t qoi_codec = {
+    .name = "qoi",
+    .decode = mozzarella_codec_qoi_decode,
+};
+
 static const mozzarella_codec_t wbmp_codec = {
     .name = "wbmp",
     .decode = mozzarella_codec_wbmp_decode,
@@ -78,6 +84,100 @@ static const mozzarella_codec_t cur_codec = {
     .name = "cur",
     .decode = mozzarella_codec_ico_decode,
 };
+
+static const mozzarella_codec_t pnm_codec = {
+    .name = "pnm",
+    .decode = mozzarella_codec_pnm_decode,
+};
+
+static const mozzarella_codec_t pam_codec = {
+    .name = "pam",
+    .decode = mozzarella_codec_pam_decode,
+};
+
+static b32 pam_sniff_ok(const u8 *bytes, u64 size) {
+  return size >= 3 && bytes[0] == 'P' && bytes[1] == '7' && bytes[2] == '\n';
+}
+
+static b32 pnm_sniff_space(u8 c) {
+  return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\v' ||
+         c == '\f';
+}
+
+static void pnm_sniff_skip(const u8 *bytes, u64 size, u64 *pos) {
+  while (*pos < size) {
+    if (pnm_sniff_space(bytes[*pos])) {
+      (*pos)++;
+      continue;
+    }
+    if (bytes[*pos] == '#') {
+      while (*pos < size && bytes[*pos] != '\n' && bytes[*pos] != '\r')
+        (*pos)++;
+      continue;
+    }
+    break;
+  }
+}
+
+static b32 pnm_sniff_rd_u32(const u8 *bytes, u64 size, u64 *pos, u32 *out) {
+  pnm_sniff_skip(bytes, size, pos);
+  if (*pos >= size || bytes[*pos] < '0' || bytes[*pos] > '9')
+    return false;
+
+  u64 value = 0;
+  while (*pos < size && bytes[*pos] >= '0' && bytes[*pos] <= '9') {
+    value = value * 10u + (u64)(bytes[*pos] - '0');
+    if (value > (u64)UINT32_MAX)
+      return false;
+    (*pos)++;
+  }
+
+  if (*pos < size && !pnm_sniff_space(bytes[*pos]) && bytes[*pos] != '#')
+    return false;
+
+  *out = (u32)value;
+  return true;
+}
+
+static b32 pnm_sniff_ok(const u8 *bytes, u64 size) {
+  if (size < 3 || bytes[0] != 'P' || bytes[1] < '1' || bytes[1] > '6' ||
+      (!pnm_sniff_space(bytes[2]) && bytes[2] != '#'))
+    return false;
+
+  u64 pos = 2;
+  u32 width = 0;
+  u32 height = 0;
+  u32 maxval = 1;
+  if (!pnm_sniff_rd_u32(bytes, size, &pos, &width) ||
+      !pnm_sniff_rd_u32(bytes, size, &pos, &height))
+    return false;
+
+  if (bytes[1] != '1' && bytes[1] != '4') {
+    if (!pnm_sniff_rd_u32(bytes, size, &pos, &maxval) || maxval == 0 ||
+        maxval > 65535u)
+      return false;
+  }
+
+  return width != 0 && height != 0 &&
+         (u64)width * (u64)height <= (u64)MOZZARELLA_MAX_PIXELS;
+}
+
+static b32 qoi_sniff_ok(const u8 *bytes, u64 size) {
+  if (size < 14 || memcmp(bytes, qoi_magic, sizeof(qoi_magic)) != 0)
+    return false;
+
+  u32 width = ((u32)bytes[4] << 24) | ((u32)bytes[5] << 16) |
+              ((u32)bytes[6] << 8) | (u32)bytes[7];
+  u32 height = ((u32)bytes[8] << 24) | ((u32)bytes[9] << 16) |
+               ((u32)bytes[10] << 8) | (u32)bytes[11];
+  if (width == 0 || height == 0 ||
+      (u64)width * (u64)height > (u64)MOZZARELLA_MAX_PIXELS)
+    return false;
+
+  if (bytes[12] != 3 && bytes[12] != 4)
+    return false;
+  return bytes[13] <= 1;
+}
 
 static b32 ico_sniff_ok(const u8 *bytes, u64 size) {
   if (size < 22 || bytes[0] != 0 || bytes[1] != 0 || bytes[3] != 0 ||
@@ -370,6 +470,15 @@ const mozzarella_codec_t *mozzarella_sniff(const u8 *bytes, u64 size) {
   if (size >= sizeof(nie_magic) &&
       memcmp(bytes, nie_magic, sizeof(nie_magic)) == 0)
     return &nie_codec;
+
+  if (qoi_sniff_ok(bytes, size))
+    return &qoi_codec;
+
+  if (pnm_sniff_ok(bytes, size))
+    return &pnm_codec;
+
+  if (pam_sniff_ok(bytes, size))
+    return &pam_codec;
 
   if (ico_sniff_ok(bytes, size))
     return bytes[2] == 1 ? &ico_codec : &cur_codec;

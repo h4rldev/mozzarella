@@ -1,6 +1,5 @@
 /***********************************/
 
-#include <stdint.h>
 #include <stdlib.h>
 
 #include <wuffs/wuffs-v0.3.c>

@@ -10,6 +10,9 @@
 
 #include <mozzarella/codecs/ico.h>
 #include <mozzarella/codecs/jpeg.h>
+#include <mozzarella/codecs/pam.h>
+#include <mozzarella/codecs/pnm.h>
+#include <mozzarella/codecs/qoi.h>
 #include <mozzarella/codecs/svg.h>
 #include <mozzarella/codecs/webp.h>
 #include <mozzarella/codecs/wuffs.h>

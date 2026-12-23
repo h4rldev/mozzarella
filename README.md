@@ -26,7 +26,7 @@ The format is sniffed from the bytes; callers do not pass a format enum.
   frame, and animated WebP is planned for the animation API
 - resvg: SVG with a barebones vector-only policy; text, embedded raster
   images, and external resources are rejected
-- In-tree: ICO and CUR over PNG or BMP payloads
+- In-tree: ICO and CUR over PNG or BMP payloads, QOI, PNM (P1-P6), PAM (P7)
 
 An animation API is planned for animated GIF, APNG, and WebP; the current
 single-image decoders return only the first frame. EXIF orientation, color
