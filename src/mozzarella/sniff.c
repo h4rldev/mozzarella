@@ -1,0 +1,387 @@
+/***********************************/
+
+#include <string.h>
+
+#include <htils/basictypes.h>
+
+#include <mozzarella/codecs.h>
+#include <mozzarella/limits.h>
+#include <mozzarella/sniff.h>
+#include <mozzarella/types.h>
+
+/***********************************/
+
+static const u8 png_magic[8] = {0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a};
+static const u8 gif87a_magic[6] = {0x47, 0x49, 0x46, 0x38, 0x37, 0x61};
+static const u8 gif89a_magic[6] = {0x47, 0x49, 0x46, 0x38, 0x39, 0x61};
+static const u8 bmp_magic[2] = {0x42, 0x4d};
+static const u8 jpeg_magic[3] = {0xff, 0xd8, 0xff};
+static const u8 webp_riff_magic[4] = {0x52, 0x49, 0x46, 0x46};
+static const u8 webp_tag_magic[4] = {0x57, 0x45, 0x42, 0x50};
+static const u8 nie_magic[4] = {0x6e, 0xc3, 0xaf, 0x45};
+static const u8 tga_footer_magic[18] = {
+    0x54, 0x52, 0x55, 0x45, 0x56, 0x49, 0x53, 0x49, 0x4f,
+    0x4e, 0x2d, 0x58, 0x46, 0x49, 0x4c, 0x45, 0x2e, 0x00,
+};
+
+static const mozzarella_codec_t png_codec = {
+    .name = "png",
+    .decode = mozzarella_codec_png_decode,
+};
+
+static const mozzarella_codec_t gif_codec = {
+    .name = "gif",
+    .decode = mozzarella_codec_gif_decode,
+};
+
+static const mozzarella_codec_t bmp_codec = {
+    .name = "bmp",
+    .decode = mozzarella_codec_bmp_decode,
+};
+
+static const mozzarella_codec_t jpeg_codec = {
+    .name = "jpeg",
+    .decode = mozzarella_codec_jpeg_decode,
+};
+
+static const mozzarella_codec_t webp_codec = {
+    .name = "webp",
+    .decode = mozzarella_codec_webp_decode,
+};
+
+static const mozzarella_codec_t nie_codec = {
+    .name = "nie",
+    .decode = mozzarella_codec_nie_decode,
+};
+
+static const mozzarella_codec_t wbmp_codec = {
+    .name = "wbmp",
+    .decode = mozzarella_codec_wbmp_decode,
+};
+
+static const mozzarella_codec_t tga_codec = {
+    .name = "tga",
+    .decode = mozzarella_codec_tga_decode,
+};
+
+static const mozzarella_codec_t svg_codec = {
+    .name = "svg",
+    .decode = mozzarella_codec_svg_decode,
+};
+
+static const mozzarella_codec_t ico_codec = {
+    .name = "ico",
+    .decode = mozzarella_codec_ico_decode,
+};
+
+static const mozzarella_codec_t cur_codec = {
+    .name = "cur",
+    .decode = mozzarella_codec_ico_decode,
+};
+
+static b32 ico_sniff_ok(const u8 *bytes, u64 size) {
+  if (size < 22 || bytes[0] != 0 || bytes[1] != 0 || bytes[3] != 0 ||
+      (bytes[2] != 1 && bytes[2] != 2))
+    return false;
+
+  u64 count = (u64)bytes[4] | ((u64)bytes[5] << 8);
+  u64 dir_size = 6u + count * 16u;
+  if (count == 0 || dir_size > size)
+    return false;
+
+  for (u64 i = 0; i < count; i++) {
+    const u8 *entry = bytes + 6u + i * 16u;
+    u32 entry_size = (u32)entry[8] | ((u32)entry[9] << 8) |
+                     ((u32)entry[10] << 16) | ((u32)entry[11] << 24);
+    u32 offset = (u32)entry[12] | ((u32)entry[13] << 8) |
+                 ((u32)entry[14] << 16) | ((u32)entry[15] << 24);
+    if (entry_size == 0 || (u64)offset < dir_size || (u64)offset > size ||
+        (u64)entry_size > size - (u64)offset)
+      return false;
+  }
+
+  return true;
+}
+
+static b32 svg_space(u8 c) {
+  return c == ' ' || c == '\t' || c == '\r' || c == '\n';
+}
+
+static b32 svg_name_char(u8 c) {
+  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+         (c >= '0' && c <= '9') || c == ':' || c == '-' || c == '_';
+}
+
+static b32 svg_local_is(const u8 *name, u64 len, const cstr *literal) {
+  u64 start = 0;
+  for (u64 i = 0; i < len; i++) {
+    if (name[i] == ':')
+      start = i + 1;
+  }
+  u64 literal_len = strlen(literal);
+  return len - start == literal_len &&
+         memcmp(name + start, literal, literal_len) == 0;
+}
+
+static b32 svg_sniff_ok(const u8 *bytes, u64 size) {
+  u64 pos = 0;
+  if (size >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf)
+    pos = 3;
+
+  while (true) {
+    while (pos < size && svg_space(bytes[pos]))
+      pos++;
+    if (pos + 1 >= size || bytes[pos] != '<')
+      return false;
+
+    u8 next = bytes[pos + 1];
+    if (next == '?') {
+      pos += 2;
+      while (pos + 2 <= size && memcmp(bytes + pos, "?>", 2) != 0)
+        pos++;
+      if (pos + 2 > size)
+        return false;
+      pos += 2;
+      continue;
+    }
+
+    if (next == '!') {
+      if (pos + 4 <= size && memcmp(bytes + pos, "<!--", 4) == 0) {
+        pos += 4;
+        while (pos + 3 <= size && memcmp(bytes + pos, "-->", 3) != 0)
+          pos++;
+        if (pos + 3 > size)
+          return false;
+        pos += 3;
+        continue;
+      }
+      if (pos + 9 <= size && memcmp(bytes + pos, "<!DOCTYPE", 9) == 0) {
+        pos += 9;
+        while (pos < size && bytes[pos] != '>')
+          pos++;
+        if (pos >= size)
+          return false;
+        pos++;
+        continue;
+      }
+      return false;
+    }
+    break;
+  }
+
+  pos++;
+  if (pos >= size || bytes[pos] == '/')
+    return false;
+
+  u64 start = pos;
+  while (pos < size && svg_name_char(bytes[pos]))
+    pos++;
+  if (!svg_local_is(bytes + start, pos - start, "svg"))
+    return false;
+  if (pos < size &&
+      !(svg_space(bytes[pos]) || bytes[pos] == '>' || bytes[pos] == '/'))
+    return false;
+  return true;
+}
+
+static b32 wbmp_header_ok(const u8 *bytes, u64 size) {
+  if (size < 4 || bytes[0] != 0 || bytes[1] != 0)
+    return false;
+
+  u64 pos = 2;
+  u32 fields[2] = {0, 0};
+  for (int i = 0; i < 2; i++) {
+    u64 value = 0;
+
+    u32 count = 0;
+    while (true) {
+      if (pos >= size || count >= 5)
+        return false;
+
+      u8 byte = bytes[pos++];
+      count++;
+      value = (value << 7) | (u64)(byte & 0x7f);
+      if (value > (u64)MOZZARELLA_MAX_PIXELS)
+        return false;
+
+      if ((byte & 0x80) == 0)
+        break;
+    }
+
+    if (value == 0)
+      return false;
+
+    fields[i] = (u32)value;
+  }
+
+  if ((u64)fields[0] * (u64)fields[1] > (u64)MOZZARELLA_MAX_PIXELS)
+    return false;
+
+  u64 row_bytes = ((u64)fields[0] + 7u) / 8u;
+  u64 payload = row_bytes * (u64)fields[1];
+  return payload <= size - pos;
+}
+
+static b32 tga_footer_at(const u8 *bytes, u64 size, u64 pos) {
+  return size >= 26 && pos + 26 == size &&
+         memcmp(bytes + pos + 8, tga_footer_magic, sizeof(tga_footer_magic)) ==
+             0;
+}
+
+static b32 tga_payload_end_ok(const u8 *bytes, u64 size, u64 pos) {
+  return pos == size || tga_footer_at(bytes, size, pos);
+}
+
+static b32 tga_colormap_ok(const u8 *bytes) {
+  u8 type = bytes[1];
+  u16 first = (u16)bytes[3] | (u16)((u16)bytes[4] << 8);
+  u16 length = (u16)bytes[5] | (u16)((u16)bytes[6] << 8);
+  u8 bits = bytes[7];
+
+  if (type == 0)
+    return first == 0 && length == 0 && bits == 0;
+
+  if (type != 1 || first != 0 || length == 0 || length > 256)
+    return false;
+
+  return bits == 15 || bits == 16 || bits == 24 || bits == 32;
+}
+
+static b32 tga_bytes_per_pixel(const u8 *bytes, u32 *out) {
+  u8 type = bytes[2];
+  u8 depth = bytes[16];
+
+  if ((type & 7u) == 1u || (type & 7u) == 3u) {
+    if (depth != 8)
+      return false;
+    *out = 1;
+    return true;
+  }
+
+  if (depth == 15 || depth == 16)
+    *out = 2;
+  else if (depth == 24)
+    *out = 3;
+  else if (depth == 32)
+    *out = 4;
+  else
+    return false;
+
+  return true;
+}
+
+static b32 tga_header_ok(const u8 *bytes, u64 size) {
+  if (size < 18)
+    return false;
+
+  u8 type = bytes[2];
+  if (type != 1 && type != 2 && type != 3 && type != 9 && type != 10 &&
+      type != 11)
+    return false;
+
+  if (!tga_colormap_ok(bytes))
+    return false;
+
+  u32 bpp = 0;
+  if (!tga_bytes_per_pixel(bytes, &bpp))
+    return false;
+
+  u32 width = (u32)bytes[12] | ((u32)bytes[13] << 8);
+  u32 height = (u32)bytes[14] | ((u32)bytes[15] << 8);
+  if (width == 0 || height == 0 ||
+      (u64)width * (u64)height > (u64)MOZZARELLA_MAX_PIXELS)
+    return false;
+
+  u32 cmap_entries = 0;
+  if (bytes[1] == 1)
+    cmap_entries = (u32)bytes[5] | ((u32)bytes[6] << 8);
+
+  u64 cmap_bytes = (u64)cmap_entries * ((u64)bytes[7] + 7u) / 8u;
+  u64 pos = 18u + (u64)bytes[0] + cmap_bytes;
+  if (pos > size)
+    return false;
+
+  u64 pixels = (u64)width * (u64)height;
+  if (type == 9 || type == 10 || type == 11) {
+    u64 seen = 0;
+    while (seen < pixels) {
+      if (pos >= size)
+        return false;
+
+      u8 header = bytes[pos++];
+      u64 count = (u64)(header & 0x7fu) + 1u;
+      if (count > pixels - seen)
+        return false;
+
+      u64 need = (header & 0x80u) ? (u64)bpp : count * (u64)bpp;
+      if (need > size - pos)
+        return false;
+
+      pos += need;
+      seen += count;
+    }
+
+    return tga_payload_end_ok(bytes, size, pos);
+  }
+
+  u64 payload = pixels * (u64)bpp;
+  if (payload > size - pos)
+    return false;
+
+  return tga_payload_end_ok(bytes, size, pos + payload);
+}
+
+static b32 tga_sniff_ok(const u8 *bytes, u64 size) {
+  if (size >= 26 && tga_footer_at(bytes, size, size - 26))
+    return true;
+  return tga_header_ok(bytes, size);
+}
+
+//
+//
+//
+
+const mozzarella_codec_t *mozzarella_sniff(const u8 *bytes, u64 size) {
+  if (!bytes || size == 0)
+    return null;
+
+  if (size >= sizeof(png_magic) &&
+      memcmp(bytes, png_magic, sizeof(png_magic)) == 0)
+    return &png_codec;
+
+  if (size >= sizeof(gif87a_magic) &&
+      (memcmp(bytes, gif87a_magic, sizeof(gif87a_magic)) == 0 ||
+       memcmp(bytes, gif89a_magic, sizeof(gif89a_magic)) == 0))
+    return &gif_codec;
+
+  if (size >= sizeof(jpeg_magic) &&
+      memcmp(bytes, jpeg_magic, sizeof(jpeg_magic)) == 0)
+    return &jpeg_codec;
+
+  if (size >= 12 &&
+      memcmp(bytes, webp_riff_magic, sizeof(webp_riff_magic)) == 0 &&
+      memcmp(bytes + 8, webp_tag_magic, sizeof(webp_tag_magic)) == 0)
+    return &webp_codec;
+
+  if (size >= sizeof(bmp_magic) &&
+      memcmp(bytes, bmp_magic, sizeof(bmp_magic)) == 0)
+    return &bmp_codec;
+
+  if (size >= sizeof(nie_magic) &&
+      memcmp(bytes, nie_magic, sizeof(nie_magic)) == 0)
+    return &nie_codec;
+
+  if (ico_sniff_ok(bytes, size))
+    return bytes[2] == 1 ? &ico_codec : &cur_codec;
+
+  if (svg_sniff_ok(bytes, size))
+    return &svg_codec;
+
+  if (wbmp_header_ok(bytes, size))
+    return &wbmp_codec;
+
+  if (tga_sniff_ok(bytes, size))
+    return &tga_codec;
+
+  return null;
+}

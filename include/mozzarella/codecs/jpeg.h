@@ -1,0 +1,33 @@
+#ifndef MOZZARELLA_CODECS_JPEG_H
+#define MOZZARELLA_CODECS_JPEG_H
+
+/**
+ * @file codecs/jpeg.h
+ * @brief libjpeg-turbo image decoder.
+ */
+
+/***********************************/
+
+#include <htils/arena.h>
+#include <htils/basictypes.h>
+#include <htils/string.h>
+
+#include <mozzarella/types.h>
+
+/***********************************/
+
+/**
+ * @brief Decode a JPEG image into RGBA8 pixels.
+ *
+ * @param arena The arena that owns the returned pixels.
+ * @param bytes The encoded JPEG bytes.
+ * @param size The size of @p bytes in bytes.
+ * @param out Receives the decoded image, or a zeroed value on failure.
+ * @param err Optional error string, or null.
+ *
+ * @return True on success, false on invalid, truncated, or oversized input.
+ */
+b32 mozzarella_codec_jpeg_decode(arena_t *arena, const u8 *bytes, u64 size,
+                                 mozzarella_image_t *out, string *err);
+
+#endif // !MOZZARELLA_CODECS_JPEG_H

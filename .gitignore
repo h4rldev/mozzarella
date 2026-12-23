@@ -1,0 +1,20 @@
+.direnv
+.conjure
+.cache
+compile_commands.json
+
+lib
+bin
+
+# conjure test symlinks
+/bmp
+/core
+/gif
+/ico
+/jpeg
+/nie
+/png
+/svg
+/tga
+/wbmp
+/webp
