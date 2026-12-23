@@ -19,14 +19,26 @@ typedef struct ico_entry {
   u32 size;
 } ico_entry_t;
 
+//
+//
+//
+
 static u16 ico_rd16(const u8 *bytes) {
   return (u16)bytes[0] | (u16)((u16)bytes[1] << 8);
 }
+
+//
+//
+//
 
 static u32 ico_rd32(const u8 *bytes) {
   return (u32)bytes[0] | ((u32)bytes[1] << 8) | ((u32)bytes[2] << 16) |
          ((u32)bytes[3] << 24);
 }
+
+//
+//
+//
 
 static b32 ico_parse(const u8 *bytes, u64 size, ico_entry_t *out, string *err) {
   if (size < 6) {
@@ -84,6 +96,10 @@ static b32 ico_parse(const u8 *bytes, u64 size, ico_entry_t *out, string *err) {
   return true;
 }
 
+//
+//
+//
+
 static b32 ico_png_decode(arena_t *arena, const ico_entry_t *entry,
                           const u8 *bytes, mozzarella_image_t *out,
                           string *err) {
@@ -99,9 +115,17 @@ static b32 ico_png_decode(arena_t *arena, const ico_entry_t *entry,
   return true;
 }
 
+//
+//
+//
+
 static u8 ico_mask_bit(const u8 *row, u32 x) {
   return (u8)((row[x / 8u] >> (7u - (x % 8u))) & 1u);
 }
+
+//
+//
+//
 
 static b32 ico_bmp_decode(arena_t *arena, const ico_entry_t *entry,
                           const u8 *bytes, u64 size, mozzarella_image_t *out,

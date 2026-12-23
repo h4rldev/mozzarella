@@ -23,7 +23,7 @@ project {
     linker "mold"
     include "include"
     src "src"
-    pkg_config htils-threadsafe wuffs libturbojpeg libwebpdecoder resvg
+    pkg_config htils-threadsafe wuffs libturbojpeg libwebpdecoder libwebpdemux resvg
   }
 
   // co-built sibling conjure projects; each name maps to a directory holding

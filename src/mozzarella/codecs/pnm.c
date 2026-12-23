@@ -16,6 +16,10 @@ static b32 pnm_space(u8 c) {
          c == '\f';
 }
 
+//
+//
+//
+
 static void pnm_skip(const u8 *bytes, u64 size, u64 *pos) {
   while (*pos < size) {
     if (pnm_space(bytes[*pos])) {
@@ -30,6 +34,10 @@ static void pnm_skip(const u8 *bytes, u64 size, u64 *pos) {
     break;
   }
 }
+
+//
+//
+//
 
 static b32 pnm_rd_u32(const u8 *bytes, u64 size, u64 *pos, u32 *out) {
   pnm_skip(bytes, size, pos);
@@ -51,6 +59,10 @@ static b32 pnm_rd_u32(const u8 *bytes, u64 size, u64 *pos, u32 *out) {
   return true;
 }
 
+//
+//
+//
+
 static b32 pnm_binary_start(const u8 *bytes, u64 size, u64 *pos) {
   if (*pos >= size || !pnm_space(bytes[*pos]))
     return false;
@@ -62,9 +74,17 @@ static b32 pnm_binary_start(const u8 *bytes, u64 size, u64 *pos) {
   return true;
 }
 
+//
+//
+//
+
 static u8 pnm_scale(u32 sample, u32 maxval) {
   return (u8)(((u64)sample * 255u + (u64)maxval / 2u) / (u64)maxval);
 }
+
+//
+//
+//
 
 static u32 pnm_bin_sample(const u8 *bytes, u64 *src, u32 maxval) {
   if (maxval <= 255)

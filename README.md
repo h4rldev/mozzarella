@@ -1,36 +1,48 @@
 # mozzarella
 
-Mozzarella is a small image decoder. It decodes encoded image bytes into a 
-flat RGBA8 pixel buffer that a consumer can upload as a texture.
+A small C image decoder that turns encoded bytes into non-premultiplied RGBA8
+pixels. It is codec-only: no rendering, windowing, texture objects, or GUI
+dependency.
+
+## Table of contents
+
+- [Pixel contract](#pixel-contract)
+- [Supported formats](#supported-formats)
+- [API](#api)
+  - [Animation](#animation)
+- [Planned TODOs](#todos)
+- [Build and tests](#build-and-tests)
+- [Dependencies](#dependencies)
+- [License](#license)
 
 ## Pixel contract
 
-Decoded images are `mozzarella_image_t` values:
+`mozzarella_image_t` holds `pixels`, `width`, and `height`. Pixels are RGBA8,
+non-premultiplied, row-major, top-left origin, exactly `width * height * 4`
+bytes with no padding or stride.
 
-- `pixels`: `width * height * 4` bytes, RGBA8, non-premultiplied, row-major,
-  top-left origin, with no padding or stride.
-- `width`, `height`: nonzero pixel dimensions.
-- Storage is allocated from the caller's arena.
+The decode limit is 64,000,000 pixels. Invalid, truncated, or oversized input
+returns false, zeroes `out`, and sets a short static error when `err` is
+non-null.
 
-The fixed decode limit is 64,000,000 pixels. Zero dimensions, overflow, invalid
-or truncated input, and oversized images fail with a false return and a short
-static error string when `err` is non-null. On failure `out` is zeroed.
+Static output lives in the caller's arena. Animation frame pixels are borrowed,
+full-canvas RGBA8 images valid only until the batch callback returns.
 
 ## Supported formats
 
-The format is sniffed from the bytes; callers do not pass a format enum.
+The format is sniffed from the input bytes.
 
-- Wuffs: PNG, GIF (first frame only), BMP, WBMP, NIE, TGA
-- libjpeg-turbo: JPEG
-- libwebp: WebP still images; the current single-image API returns the first
-  frame, and animated WebP is planned for the animation API
-- resvg: SVG with a barebones vector-only policy; text, embedded raster
-  images, and external resources are rejected
-- In-tree: ICO and CUR over PNG or BMP payloads, QOI, PNM (P1-P6), PAM (P7)
+- PNG, APNG, GIF, BMP, WBMP, NIE, TGA (Wuffs)
+- JPEG (libjpeg-turbo)
+- WebP and animated WebP (libwebp)
+- SVG (resvg, barebones vector-only; text, embedded rasters, and external
+  resources are rejected)
+- ICO and CUR over PNG or BMP payloads (largest directory entry), QOI, PNM
+  (P1-P6), PAM (P7) (in-tree)
 
-An animation API is planned for animated GIF, APNG, and WebP; the current
-single-image decoders return only the first frame. EXIF orientation, color
-management, scaling, cropping, and rotation are out of scope.
+Static decoding returns the first frame of animated GIF, APNG, and WebP. The
+animation API decodes one complete cycle for those formats; other formats
+produce a one-frame cycle. SVG animation is not evaluated.
 
 ## API
 
@@ -44,28 +56,70 @@ b32 mozzarella_decode_file(arena_t *arena, const cstr *path,
                            mozzarella_image_t *out, string *err);
 
 const cstr *mozzarella_codec_name(const u8 *bytes, u64 size);
+
+b32 mozzarella_decode_animation(const u8 *bytes, u64 size, u32 batch_size,
+                                mozzarella_batch_fn on_batch, void *context,
+                                string *err);
 ```
 
-`mozzarella_codec_name` uses the same sniff path as `mozzarella_decode` and
-returns a static format name such as `"png"` or `"jpeg"`, or null when nothing
-matches. There is no teardown call; decoded pixels live in the caller's arena.
+`mozzarella_codec_name` uses the same sniff path as decoding and returns a
+static name such as `"png"` or `"jpeg"`, or null. There is no global state and
+no teardown call. `mozzarella_decode_file` releases its temporary file buffer
+before returning.
+
+### Animation
+
+```c
+typedef b32 (*mozzarella_batch_fn)(void *context,
+                                   const mozzarella_animation_info_t *info,
+                                   const mozzarella_frame_t *frames,
+                                   u32 frame_count, string *err);
+```
+
+`mozzarella_decode_animation` decodes one complete cycle in playback order and
+never repeats it. `info->loop_count` is the total cycle count, with `0` meaning
+infinite; the caller applies the repeat policy.
+
+- `batch_size` is 1 to `MOZZARELLA_MAX_BATCH_FRAMES` (16). Every callback
+  receives exactly `batch_size` frames except the final partial batch.
+  `width * height * batch_size` must stay within the 64,000,000-pixel limit.
+- Frame delay is `delay_num / delay_den` seconds with a nonzero denominator;
+  static inputs produce one frame with delay `0/1` and `loop_count` 1.
+- Frame pixels are valid only during the callback. Returning false aborts
+  decoding, preserving a callback-set error or setting a generic abort error.
+- Temporary decode and batch storage is released before the call returns.
+
+## TODOs
+
+- [ ] Extend documentation.
+- [ ] Metadata probe API exposing format name, dimensions, frame count, loop
+  count, and basic orientation metadata without decoding pixels.
+- [ ] EXIF orientation handling, exposing orientation metadata so consumers can
+  orient pixels or textures without forcing a transform in the decoder.
+- [ ] Animation file helper matching `mozzarella_decode_file`, so callers can
+  decode an animation from a path without buffering the file themselves.
+- [ ] ICO/CUR directory listing and per-size decoding instead of always
+  choosing the largest entry.
+- [ ] ICC color profile handling.
+- [ ] TIFF decoding.
+- [ ] AVIF/HEIF decoding.
+- [ ] JPEG XL decoding.
 
 ## Build and tests
 
-Mozzarella builds with Conjure and a GNU11 C compiler. The Nix flake is one
-convenient way to get the toolchain and libraries, but it is not required:
-install the packages below with your system package manager and make sure
-`pkg-config` can find them.
+Install the [dependencies](#dependencies) so `pkg-config` can find them, then
+build and test with Conjure:
 
 ```sh
-# Optional Nix dev shell
-nix develop
-
 conjure as debug build
 conjure as debug test png
 ```
 
-Tests live in `src/tests/` with embedded byte fixtures. The debug profile enables
+The repo has direnv enabled, so Nix users can load the shell automatically
+when entering the directory. If you are not using direnv, run `nix develop`
+instead.
+
+Tests live in `src/tests/` with embedded fixtures. The debug profile enables
 ASan, UBSan, and LSan.
 
 ## Dependencies
@@ -77,16 +131,15 @@ Build tools:
 - mold linker
 - pkg-config
 
-Libraries, with their pkg-config module names:
+Libraries, with pkg-config module names:
 
 - [htils](https://github.com/h4rldev/htils) (`htils-threadsafe`)
 - [Wuffs](https://github.com/google/wuffs) (`wuffs`)
 - [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) (`libturbojpeg`)
-- [libwebp](https://chromium.googlesource.com/webm/libwebp) (`libwebpdecoder`)
+- [libwebp](https://chromium.googlesource.com/webm/libwebp) (`libwebpdecoder`,
+  `libwebpdemux`)
 - [resvg](https://github.com/linebender/resvg) (`resvg`)
-
-The Nix flake provides these packages in its dev shell.
 
 ## License
 
-Mozzarella is licensed under the BSD-3 Clause License - See [LICENSE](LICENSE) for more details.
+BSD-3-Clause. See [LICENSE](LICENSE).

@@ -22,3 +22,10 @@ bin
 /tga
 /wbmp
 /webp
+/compositor
+/batch
+/animation
+/gif_anim
+/png_anim
+/webp_anim
+/animation_safety

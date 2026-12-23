@@ -54,4 +54,62 @@ typedef struct mozzarella_codec {
   mozzarella_codec_decode_fn decode; /**< Decode entry point. */
 } mozzarella_codec_t;
 
+//
+//
+//
+
+/** Maximum number of frames delivered in one callback batch. */
+#define MOZZARELLA_MAX_BATCH_FRAMES 16u
+
+//
+//
+//
+
+/**
+ * @brief Animation metadata shared by all batches of one call.
+ */
+typedef struct mozzarella_animation_info {
+  u32 width;       /**< Canvas width in pixels, nonzero. */
+  u32 height;      /**< Canvas height in pixels, nonzero. */
+  u32 frame_count; /**< Total frames in one cycle, nonzero. */
+  u32 loop_count;  /**< Total cycles; 0 means infinite. */
+} mozzarella_animation_info_t;
+
+//
+//
+//
+
+/**
+ * @brief One composited frame in a callback batch.
+ */
+typedef struct mozzarella_frame {
+  const u8 *pixels; /**< Borrowed full-canvas RGBA8 pixels. */
+  u32 delay_num;    /**< Frame delay numerator. */
+  u32 delay_den;    /**< Frame delay denominator, nonzero. */
+} mozzarella_frame_t;
+
+//
+//
+//
+
+/**
+ * @brief Receive one batch of decoded animation frames.
+ *
+ * @details Frames are in playback order and their pixels remain valid only
+ * for the duration of the callback. Returning false aborts decoding; any
+ * error set through @p err is preserved by @ref mozzarella_decode_animation.
+ *
+ * @param context Caller-supplied context.
+ * @param info Decoded animation metadata.
+ * @param frames Contiguous frames, valid only during the callback.
+ * @param frame_count Number of frames in @p frames, nonzero.
+ * @param err Optional error string, or null.
+ *
+ * @return True to continue, false to abort.
+ */
+typedef b32 (*mozzarella_batch_fn)(void *context,
+                                   const mozzarella_animation_info_t *info,
+                                   const mozzarella_frame_t *frames,
+                                   u32 frame_count, string *err);
+
 #endif // !MOZZARELLA_TYPES_H

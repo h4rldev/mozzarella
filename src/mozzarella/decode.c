@@ -49,10 +49,6 @@ b32 mozzarella_decode(arena_t *arena, const u8 *bytes, u64 size,
   return true;
 }
 
-//
-//
-//
-
 const cstr *mozzarella_codec_name(const u8 *bytes, u64 size) {
   if (!bytes || size == 0)
     return null;

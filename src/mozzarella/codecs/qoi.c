@@ -16,6 +16,10 @@ static u32 qoi_rd32(const u8 *bytes) {
          (u32)bytes[3];
 }
 
+//
+//
+//
+
 static void qoi_emit(u8 index[64][4], u8 *dst, u8 r, u8 g, u8 b, u8 a) {
   u32 slot = ((u32)r * 3u + (u32)g * 5u + (u32)b * 7u + (u32)a * 11u) & 63u;
   index[slot][0] = r;

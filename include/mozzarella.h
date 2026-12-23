@@ -8,6 +8,7 @@
 
 /***********************************/
 
+#include <mozzarella/animation.h>
 #include <mozzarella/codecs.h>
 #include <mozzarella/decode.h>
 #include <mozzarella/error.h>

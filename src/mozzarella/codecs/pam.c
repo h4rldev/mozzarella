@@ -28,9 +28,17 @@ typedef struct pam_header {
   u64 tupltype_len;
 } pam_header_t;
 
+//
+//
+//
+
 static b32 pam_hspace(u8 c) {
   return c == ' ' || c == '\t' || c == '\r' || c == '\v' || c == '\f';
 }
+
+//
+//
+//
 
 static b32 pam_next_line(const u8 *bytes, u64 size, u64 *pos, const u8 **line,
                          u64 *len) {
@@ -47,10 +55,18 @@ static b32 pam_next_line(const u8 *bytes, u64 size, u64 *pos, const u8 **line,
   return true;
 }
 
+//
+//
+//
+
 static b32 pam_tok_is(const u8 *tok, u64 len, const cstr *literal) {
   u64 literal_len = strlen(literal);
   return len == literal_len && memcmp(tok, literal, literal_len) == 0;
 }
+
+//
+//
+//
 
 static b32 pam_line_u32(const u8 *line, u64 len, u64 start, u32 *out) {
   if (start >= len || line[start] < '0' || line[start] > '9')
@@ -73,6 +89,10 @@ static b32 pam_line_u32(const u8 *line, u64 len, u64 start, u32 *out) {
   *out = (u32)value;
   return true;
 }
+
+//
+//
+//
 
 static b32 pam_parse_header(const u8 *bytes, u64 size, u64 *raster_pos,
                             pam_header_t *hdr, string *err) {
@@ -162,6 +182,7 @@ static b32 pam_parse_header(const u8 *bytes, u64 size, u64 *raster_pos,
         mozzarella_error_set(err, "invalid PAM ENDHDR");
         return false;
       }
+
       hdr->have_end = true;
     } else {
       mozzarella_error_set(err, "unknown PAM header token");
@@ -173,11 +194,19 @@ static b32 pam_parse_header(const u8 *bytes, u64 size, u64 *raster_pos,
   return true;
 }
 
+//
+//
+//
+
 static b32 pam_tuple_is(const pam_header_t *hdr, const cstr *name) {
   u64 name_len = strlen(name);
   return hdr->tupltype_len == name_len &&
          memcmp(hdr->tupltype, name, name_len) == 0;
 }
+
+//
+//
+//
 
 static b32 pam_validate_header(const pam_header_t *hdr, string *err) {
   if (!hdr->have_width || !hdr->have_height || !hdr->have_depth ||
@@ -246,9 +275,17 @@ static b32 pam_validate_header(const pam_header_t *hdr, string *err) {
   return true;
 }
 
+//
+//
+//
+
 static u8 pam_scale(u32 sample, u32 maxval) {
   return (u8)(((u64)sample * 255u + (u64)maxval / 2u) / (u64)maxval);
 }
+
+//
+//
+//
 
 static b32 pam_read_sample(const u8 **src, u32 maxval, u8 *out, string *err) {
   u32 sample = 0;
