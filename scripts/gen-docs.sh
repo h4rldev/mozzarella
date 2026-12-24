@@ -6,8 +6,8 @@ export LC_ALL=C
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 
-rm -rf .cache/doc/docbook
-mkdir -p .cache/doc
+rm -rf doc/docbook
+mkdir -p doc
 doxygen Doxyfile
 
 convert() {
@@ -108,10 +108,10 @@ page_title() {
 rm -rf docs/api docs/wiki
 mkdir -p docs/api/headers docs/api/structs docs/wiki
 
-convert .cache/doc/docbook/mainpage.xml > docs/api/mainpage.md
+convert doc/docbook/mainpage.xml > docs/api/mainpage.md
 
 declare -a header_pages=()
-for f in .cache/doc/docbook/*_8h.xml; do
+for f in doc/docbook/*_8h.xml; do
   slug=$(header_slug "$f")
   convert "$f" > "docs/api/headers/$slug.md"
   cp "docs/api/headers/$slug.md" "docs/wiki/$slug.md"
@@ -119,7 +119,7 @@ for f in .cache/doc/docbook/*_8h.xml; do
 done
 
 declare -a struct_pages=()
-for f in .cache/doc/docbook/struct*.xml; do
+for f in doc/docbook/struct*.xml; do
   slug=$(struct_slug "$f")
   convert "$f" > "docs/api/structs/$slug.md"
   cp "docs/api/structs/$slug.md" "docs/wiki/struct-$slug.md"

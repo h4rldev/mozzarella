@@ -10,7 +10,7 @@ A small C image decoder that turns encoded bytes into non-premultiplied RGBA8 pi
 
 - API
 
-- Animation
+  - Animation
 
 - Documentation
 
@@ -112,13 +112,13 @@ typedef b32 (*mozzarella_batch_fn)(void *context,
 
 ## Documentation
 
-The public API reference is generated from `Doxyfile` into `docs/api/` for Context7 and into flat wiki pages under `docs/wiki/` for the Codeberg and GitHub wikis. Regenerate both trees from the repository root with:
+The API reference is published at https://mozzarella.h4rl.dev and generated from `Doxyfile` into `docs/api/` for Context7 and into flat wiki pages under `docs/wiki/` for the Codeberg and GitHub wikis. Regenerate both trees from the repository root with:
 
 ``` c
 nix shell nixpkgs#doxygen nixpkgs#pandoc -c bash scripts/gen-docs.sh
 ```
 
-See `docs/README.md` for the layout and wiki sync secrets. CI regenerates the docs on GitHub and fails on Doxygen warnings or stale tracked pages.
+CI regenerates the docs on GitHub and fails on Doxygen warnings or stale tracked pages. Pushes to the default branch and tags deploy the HTML reference to Cloudflare Pages.
 
 ## Build and tests
 

@@ -6,14 +6,14 @@ dependency.
 
 ## Table of contents
 
-- [Pixel contract](#pixel-contract)
-- [Supported formats](#supported-formats)
-- [API](#api)
-  - [Animation](#animation)
-- [Documentation](#documentation)
-- [Build and tests](#build-and-tests)
-- [Dependencies](#dependencies)
-- [License](#license)
+- <a href="#pixel-contract">Pixel contract</a>
+- <a href="#supported-formats">Supported formats</a>
+- <a href="#api">API</a>
+  - <a href="#animation">Animation</a>
+- <a href="#documentation">Documentation</a>
+- <a href="#build-and-tests">Build and tests</a>
+- <a href="#dependencies">Dependencies</a>
+- <a href="#license">License</a>
 
 ## Pixel contract
 
@@ -118,16 +118,18 @@ infinite; the caller applies the repeat policy.
 
 ## Documentation
 
-The public API reference is generated from `Doxyfile` into `docs/api/` for
-Context7 and into flat wiki pages under `docs/wiki/` for the Codeberg and GitHub
-wikis. Regenerate both trees from the repository root with:
+The API reference is published at <https://mozzarella.h4rl.dev> and generated
+from `Doxyfile` into `docs/api/` for Context7 and into flat wiki pages under
+`docs/wiki/` for the Codeberg and GitHub wikis. Regenerate both trees from the
+repository root with:
 
 ```sh
 nix shell nixpkgs#doxygen nixpkgs#pandoc -c bash scripts/gen-docs.sh
 ```
 
-See `docs/README.md` for the layout and wiki sync secrets. CI regenerates the
-docs on GitHub and fails on Doxygen warnings or stale tracked pages.
+CI regenerates the docs on GitHub and fails on Doxygen warnings or stale tracked
+pages. Pushes to the default branch and tags deploy the HTML reference to
+Cloudflare Pages.
 
 ## Build and tests
 

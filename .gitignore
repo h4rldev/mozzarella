@@ -1,7 +1,10 @@
 .direnv
 .conjure
 .cache
+.wrangler
 compile_commands.json
+
+doc
 
 lib
 bin
