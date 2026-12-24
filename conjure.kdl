@@ -22,7 +22,7 @@ project {
     standard gnu11
     linker "mold"
     include "include"
-    src "src"
+    src "src/mozzarella"
     pkg_config htils-threadsafe lcms2 wuffs libturbojpeg libjxl libwebpdecoder libwebpdemux libtiff-4 libavif libheif resvg 
   }
 

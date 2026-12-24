@@ -145,6 +145,14 @@ The repo has direnv enabled, so Nix users can load the shell automatically
 when entering the directory. If you are not using direnv, run `nix develop`
 instead.
 
+The flake exposes `mozzarella` and `mozzarella-debug` packages, each checked
+with the debug test suite:
+
+```sh
+nix build .#mozzarella
+nix build .#mozzarella-debug
+```
+
 Tests live in `src/tests/` with embedded fixtures. The debug profile enables
 ASan, UBSan, and LSan.
 

@@ -2,6 +2,7 @@
 .conjure
 .cache
 .wrangler
+result
 compile_commands.json
 
 doc
