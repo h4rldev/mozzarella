@@ -21,9 +21,9 @@ Layout:
 - `docs/wiki/` - flat, safe wiki page names for both Codeberg and GitHub wikis.
   `Home.md` is the landing page and `_Sidebar.md` is the page index.
 
-Wiki sync uses two repository secrets on GitHub:
+Wiki sync uses the automatic GitHub token for the GitHub wiki and one
+repository secret on GitHub:
 
-- `GH_WIKI_TOKEN` pushes `docs/wiki/*.md` to the GitHub wiki repository.
 - `CODEBERG_WIKI_TOKEN` pushes `docs/wiki/*.md` to
   `codeberg.org/h4rl/mozzarella.wiki.git` using the `h4rl` account.
 
