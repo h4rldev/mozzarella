@@ -28,6 +28,22 @@ typedef struct mozzarella_image {
 //
 
 /**
+ * @brief Header-only image metadata returned by @ref mozzarella_probe.
+ */
+typedef struct mozzarella_metadata {
+  const cstr *codec; /**< Static format name, or null on failure. */
+  u32 width;         /**< Image or canvas width in pixels, nonzero. */
+  u32 height;        /**< Image or canvas height in pixels, nonzero. */
+  u32 frame_count;   /**< Frames in one cycle, nonzero. */
+  u32 loop_count;    /**< Total cycles; 0 means infinite. */
+  u8 orientation;    /**< EXIF-style orientation 1 through 8, or 0. */
+} mozzarella_metadata_t;
+
+//
+//
+//
+
+/**
  * @brief Decode function signature for one codec backend.
  *
  * @param arena The arena that owns the returned pixels.
@@ -111,5 +127,28 @@ typedef b32 (*mozzarella_batch_fn)(void *context,
                                    const mozzarella_animation_info_t *info,
                                    const mozzarella_frame_t *frames,
                                    u32 frame_count, string *err);
+
+//
+//
+//
+
+/** Payload encoding of one ICO or CUR directory entry. */
+typedef enum mozzarella_ico_format {
+  MOZZARELLA_ICO_FORMAT_BMP = 0, /**< BMP or DIB payload. */
+  MOZZARELLA_ICO_FORMAT_PNG = 1, /**< PNG payload. */
+} mozzarella_ico_format_t;
+
+//
+//
+//
+
+/**
+ * @brief Metadata for one ICO or CUR directory entry.
+ */
+typedef struct mozzarella_ico_entry {
+  u32 width;                      /**< Width in pixels, 1 through 256. */
+  u32 height;                     /**< Height in pixels, 1 through 256. */
+  mozzarella_ico_format_t format; /**< Payload encoding. */
+} mozzarella_ico_entry_t;
 
 #endif // !MOZZARELLA_TYPES_H

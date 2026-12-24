@@ -8,6 +8,7 @@
 #include <htils/string.h>
 
 #include <mozzarella/animation.h>
+#include <mozzarella/probe.h>
 #include <mozzarella/types.h>
 
 /***********************************/
@@ -64,6 +65,17 @@ typedef struct capture {
 //
 //
 
+/**
+ * @brief Record GIF animation frames and delays delivered to a callback.
+ *
+ * @param context The test capture state.
+ * @param info Animation metadata.
+ * @param frames Delivered frame batch.
+ * @param frame_count Number of frames in @p frames.
+ * @param err Optional error string, or null.
+ *
+ * @return Always true.
+ */
 static b32 on_batch(void *context, const mozzarella_animation_info_t *info,
                     const mozzarella_frame_t *frames, u32 frame_count,
                     string *err) {
@@ -99,6 +111,15 @@ int main(void) {
   assert(cap.frames == 3);
   assert(cap.info.width == 2 && cap.info.height == 1);
   assert(cap.info.frame_count == 3 && cap.info.loop_count == 3);
+
+  mozzarella_metadata_t meta = {0};
+  err = (string){0};
+  assert(mozzarella_probe(basic_gif, sizeof(basic_gif), &meta, &err));
+  assert(strcmp(meta.codec, "gif") == 0);
+  assert(meta.width == 2 && meta.height == 1);
+  assert(meta.frame_count == 3 && meta.loop_count == 3);
+  assert(meta.orientation == 0);
+
   assert(cap.delay_nums[0] == 10 && cap.delay_dens[0] == 100);
   assert(cap.delay_nums[1] == 20 && cap.delay_dens[1] == 100);
   assert(cap.delay_nums[2] == 30 && cap.delay_dens[2] == 100);
@@ -117,6 +138,12 @@ int main(void) {
   assert(cap.batches == 2 && cap.counts[0] == 2 && cap.counts[1] == 2);
   assert(cap.frames == 4);
   assert(cap.info.frame_count == 4 && cap.info.loop_count == 1);
+
+  meta = (mozzarella_metadata_t){0};
+  err = (string){0};
+  assert(mozzarella_probe(disposal_gif, sizeof(disposal_gif), &meta, &err));
+  assert(meta.frame_count == 4 && meta.loop_count == 1);
+
   assert(cap.delay_nums[0] == 5 && cap.delay_dens[0] == 100);
   assert(cap.delay_nums[1] == 6 && cap.delay_dens[1] == 100);
   assert(cap.delay_nums[2] == 7 && cap.delay_dens[2] == 100);
@@ -137,6 +164,12 @@ int main(void) {
   assert(cap.info.width == 1 && cap.info.height == 1);
   assert(cap.info.frame_count == 1 && cap.info.loop_count == 1);
   assert(cap.delay_nums[0] == 0 && cap.delay_dens[0] == 1);
+
+  meta = (mozzarella_metadata_t){0};
+  err = (string){0};
+  assert(mozzarella_probe(single_gif, sizeof(single_gif), &meta, &err));
+  assert(meta.width == 1 && meta.height == 1);
+  assert(meta.frame_count == 1 && meta.loop_count == 1);
   const u8 transparent[] = {0, 0, 0, 0};
   assert(memcmp(cap.pixels, transparent, sizeof(transparent)) == 0);
   return 0;

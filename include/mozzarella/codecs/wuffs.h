@@ -173,4 +173,106 @@ b32 mozzarella_codec_nie_decode(arena_t *arena, const u8 *bytes, u64 size,
 b32 mozzarella_codec_tga_decode(arena_t *arena, const u8 *bytes, u64 size,
                                 mozzarella_image_t *out, string *err);
 
+//
+//
+//
+
+/**
+ * @brief Probe a PNG or APNG header for metadata.
+ *
+ * @param bytes The encoded bytes.
+ * @param size The size of @p bytes in bytes.
+ * @param out Receives metadata, or a zeroed value on failure.
+ * @param err Optional error string, or null.
+ *
+ * @return True on success, false on invalid or truncated input.
+ */
+b32 mozzarella_codec_png_probe(const u8 *bytes, u64 size,
+                               mozzarella_metadata_t *out, string *err);
+
+//
+//
+//
+
+/**
+ * @brief Probe a GIF header for metadata.
+ *
+ * @param bytes The encoded bytes.
+ * @param size The size of @p bytes in bytes.
+ * @param out Receives metadata, or a zeroed value on failure.
+ * @param err Optional error string, or null.
+ *
+ * @return True on success, false on invalid or truncated input.
+ */
+b32 mozzarella_codec_gif_probe(const u8 *bytes, u64 size,
+                               mozzarella_metadata_t *out, string *err);
+
+//
+//
+//
+
+/**
+ * @brief Probe a BMP header for metadata.
+ *
+ * @param bytes The encoded bytes.
+ * @param size The size of @p bytes in bytes.
+ * @param out Receives metadata, or a zeroed value on failure.
+ * @param err Optional error string, or null.
+ *
+ * @return True on success, false on invalid or truncated input.
+ */
+b32 mozzarella_codec_bmp_probe(const u8 *bytes, u64 size,
+                               mozzarella_metadata_t *out, string *err);
+
+//
+//
+//
+
+/**
+ * @brief Probe a WBMP header for metadata.
+ *
+ * @param bytes The encoded bytes.
+ * @param size The size of @p bytes in bytes.
+ * @param out Receives metadata, or a zeroed value on failure.
+ * @param err Optional error string, or null.
+ *
+ * @return True on success, false on invalid or truncated input.
+ */
+b32 mozzarella_codec_wbmp_probe(const u8 *bytes, u64 size,
+                                mozzarella_metadata_t *out, string *err);
+
+//
+//
+//
+
+/**
+ * @brief Probe a NIE header for metadata.
+ *
+ * @param bytes The encoded bytes.
+ * @param size The size of @p bytes in bytes.
+ * @param out Receives metadata, or a zeroed value on failure.
+ * @param err Optional error string, or null.
+ *
+ * @return True on success, false on invalid or truncated input.
+ */
+b32 mozzarella_codec_nie_probe(const u8 *bytes, u64 size,
+                               mozzarella_metadata_t *out, string *err);
+
+//
+//
+//
+
+/**
+ * @brief Probe a TGA header for metadata.
+ *
+ * @param bytes The encoded bytes.
+ * @param size The size of @p bytes in bytes.
+ * @param out Receives metadata, or a zeroed value on failure.
+ * @param err Optional error string, or null.
+ *
+ * @return True on success, false on invalid or truncated input.
+ */
+b32 mozzarella_codec_tga_probe(const u8 *bytes, u64 size,
+                               mozzarella_metadata_t *out, string *err);
+
 #endif // !MOZZARELLA_CODECS_WUFFS_H

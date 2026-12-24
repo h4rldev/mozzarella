@@ -13,7 +13,9 @@
 #include <mozzarella/decode.h>
 #include <mozzarella/error.h>
 #include <mozzarella/file.h>
+#include <mozzarella/ico.h>
 #include <mozzarella/limits.h>
+#include <mozzarella/probe.h>
 #include <mozzarella/sniff.h>
 #include <mozzarella/types.h>
 

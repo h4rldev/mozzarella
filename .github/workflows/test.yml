@@ -1,0 +1,26 @@
+name: Test
+on:
+  push:
+    paths:
+      - conjure.kdl
+      - flake.*
+      - include/**
+      - src/**
+  pull_request:
+    paths:
+      - conjure.kdl
+      - flake.*
+      - include/**
+      - src/**
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Nix
+        uses: cachix/install-nix-action@v31
+
+      - name: Build and test
+        run: nix develop --command conjure as debug test

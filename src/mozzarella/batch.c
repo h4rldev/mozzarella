@@ -13,6 +13,17 @@
 
 /***********************************/
 
+/**
+ * @brief Deliver queued frames to the callback and reset the batch.
+ *
+ * @details Preserves an error already set by the callback and sets a fallback
+ * message when the callback fails without one.
+ *
+ * @param batch The initialized frame batch.
+ * @param err Optional error string, or null.
+ *
+ * @return True on success, false when the callback fails.
+ */
 static b32 batch_flush(mozzarella_frame_batch_t *batch, string *err) {
   if (batch->count == 0)
     return true;
@@ -20,9 +31,9 @@ static b32 batch_flush(mozzarella_frame_batch_t *batch, string *err) {
   string before = err ? *err : (string){0};
   if (!batch->on_batch(batch->context, &batch->info, batch->frames,
                        batch->count, err)) {
-    if (!err || (err->base == before.base && err->len == before.len)) {
+    if (!err || (err->base == before.base && err->len == before.len))
       mozzarella_error_set(err, "animation batch callback aborted");
-    }
+
     return false;
   }
 

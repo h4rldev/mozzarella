@@ -81,6 +81,29 @@ int main(void) {
   assert(image.pixels[0] == 255 && image.pixels[3] == 255);
   assert(image.pixels[4] == 128 && image.pixels[7] == 255);
 
+  static const u8 p4_odd[] = {'P', '4', '\n', '3', ' ', '1', '\n', 0xa0};
+  assert(mozzarella_decode(arena, p4_odd, sizeof(p4_odd), &image, &err));
+  assert(image.width == 3 && image.height == 1);
+  assert(image.pixels[0] == 0 && image.pixels[4] == 255 &&
+         image.pixels[8] == 0);
+
+  static const u8 p5_max1[] = {'P',  '5', '\n', '2',  ' ', '1',
+                               '\n', '1', '\n', 0x00, 0x01};
+  assert(mozzarella_decode(arena, p5_max1, sizeof(p5_max1), &image, &err));
+  assert(image.pixels[0] == 0 && image.pixels[4] == 255);
+
+  static const u8 p6_16[] = {'P',  '6',  '\n', '1',  ' ', '1',  '\n',
+                             '6',  '5',  '5',  '3',  '5', '\n', 0xff,
+                             0xff, 0x80, 0x00, 0x00, 0x00};
+  assert(mozzarella_decode(arena, p6_16, sizeof(p6_16), &image, &err));
+  assert(image.pixels[0] == 255 && image.pixels[1] == 128 &&
+         image.pixels[2] == 0 && image.pixels[3] == 255);
+
+  static const char p2_comment[] = "P2\n2 1\n15\n0 # comment\n15\n";
+  assert(mozzarella_decode(arena, (const u8 *)p2_comment, strlen(p2_comment),
+                           &image, &err));
+  assert(image.pixels[0] == 0 && image.pixels[4] == 255);
+
   mozzarella_image_t bad = {0};
   string bad_err = {0};
   assert(!mozzarella_decode(arena, p6, sizeof(p6) - 1, &bad, &bad_err));
@@ -102,6 +125,21 @@ int main(void) {
                             &bad_err));
   assert(bad.pixels == null && bad.width == 0 && bad.height == 0);
   assert(bad_err.len > 0);
+
+  static const u8 bad_sample_bin[] = {'P',  '5', '\n', '1',  ' ', '1',
+                                      '\n', '1', '5',  '\n', 16};
+  bad = (mozzarella_image_t){0};
+  bad_err = (string){0};
+  assert(!mozzarella_decode(arena, bad_sample_bin, sizeof(bad_sample_bin), &bad,
+                            &bad_err));
+  assert(bad.pixels == null && bad.width == 0 && bad.height == 0 &&
+         bad_err.len > 0);
+
+  static const u8 bad_odd[] = {'P', '4', '\n', '3', ' ', '1', '\n'};
+  bad = (mozzarella_image_t){0};
+  bad_err = (string){0};
+  assert(!mozzarella_decode(arena, bad_odd, sizeof(bad_odd), &bad, &bad_err));
+  assert(bad.pixels == null && bad_err.len > 0);
 
   arena_free(arena);
   return 0;

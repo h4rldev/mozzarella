@@ -53,6 +53,41 @@ int main(void) {
   assert(bad.pixels == null && bad.width == 0 && bad.height == 0);
   assert(bad_err.len > 0);
 
+  u8 bad_case[sizeof(fixture)];
+  memcpy(bad_case, fixture, sizeof(bad_case));
+  bad_case[12] = 2;
+  bad = (mozzarella_image_t){0};
+  bad_err = (string){0};
+  assert(!mozzarella_decode(arena, bad_case, sizeof(bad_case), &bad, &bad_err));
+  assert(bad.pixels == null && bad_err.len > 0);
+
+  memcpy(bad_case, fixture, sizeof(bad_case));
+  bad_case[13] = 2;
+  bad = (mozzarella_image_t){0};
+  bad_err = (string){0};
+  assert(!mozzarella_decode(arena, bad_case, sizeof(bad_case), &bad, &bad_err));
+  assert(bad.pixels == null && bad_err.len > 0);
+
+  static const u8 run_overflow[] = {
+      0x71, 0x6f, 0x69, 0x66, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+      0x04, 0x00, 0xc1, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
+  };
+  bad = (mozzarella_image_t){0};
+  bad_err = (string){0};
+  assert(!mozzarella_decode(arena, run_overflow, sizeof(run_overflow), &bad,
+                            &bad_err));
+  assert(bad.pixels == null && bad_err.len > 0);
+
+  static const u8 truncated_rgba[] = {
+      0x71, 0x6f, 0x69, 0x66, 0x00, 0x00, 0x00, 0x01, 0x00,
+      0x00, 0x00, 0x01, 0x04, 0x00, 0xff, 0x01, 0x02,
+  };
+  bad = (mozzarella_image_t){0};
+  bad_err = (string){0};
+  assert(!mozzarella_decode(arena, truncated_rgba, sizeof(truncated_rgba), &bad,
+                            &bad_err));
+  assert(bad.pixels == null && bad_err.len > 0);
+
   arena_free(arena);
   return 0;
 }

@@ -26,12 +26,19 @@
 
           libjpeg_turbo
           libwebp
+          libtiff
           resvg
           wuffs
+          lcms2
+          libavif
+          libheif
+          libjxl
         ];
 
         packages = with pkgs; [
           clang-tools
+          pandoc
+          doxygen
           conjure.packages.${pkgs.stdenv.hostPlatform.system}.default
         ];
       };

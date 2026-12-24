@@ -86,13 +86,10 @@ b32 mozzarella_decode_animation(const u8 *bytes, u64 size, u32 batch_size,
 
   mozzarella_frame_batch_t batch = {0};
   if (!mozzarella_frame_batch_init(scratch, &info, batch_size, on_batch,
-                                   context, &batch, err)) {
+                                   context, &batch, err))
     goto cleanup;
-  }
-
   if (!mozzarella_frame_batch_push(&batch, image.pixels, 0, 1, err))
     goto cleanup;
-
   if (!mozzarella_frame_batch_finish(&batch, err))
     goto cleanup;
 

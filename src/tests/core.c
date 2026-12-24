@@ -9,10 +9,18 @@
 #include <mozzarella/decode.h>
 #include <mozzarella/file.h>
 #include <mozzarella/limits.h>
+#include <mozzarella/probe.h>
 #include <mozzarella/types.h>
 
 /***********************************/
 
+/**
+ * @brief Check whether an image has all fields zeroed.
+ *
+ * @param image The image to inspect.
+ *
+ * @return True when pixels is null and width and height are zero.
+ */
 static b32 image_is_zeroed(const mozzarella_image_t *image) {
   return image->pixels == null && image->width == 0 && image->height == 0;
 }
@@ -76,6 +84,42 @@ int main(void) {
 
   assert(!mozzarella_decode_file(arena, null, &image, &err));
   assert(image_is_zeroed(&image));
+
+  mozzarella_metadata_t meta = {0};
+  err = (string){0};
+  assert(!mozzarella_probe(null, 1, &meta, &err));
+  assert(meta.codec == null && meta.width == 0 && meta.height == 0);
+  assert(err.len > 0);
+
+  err = (string){0};
+  assert(!mozzarella_probe((const u8 *)"x", 1, null, &err));
+  assert(err.len > 0);
+
+  err = (string){0};
+  meta.codec = "stale";
+  assert(!mozzarella_probe((const u8 *)"nope", 4, &meta, &err));
+  assert(meta.codec == null && meta.width == 0 && meta.height == 0);
+  assert(err.len > 0);
+
+  err = (string){0};
+  meta.codec = "stale";
+  assert(!mozzarella_probe((const u8 *)"x", 0, &meta, &err));
+  assert(meta.codec == null && err.len > 0);
+
+  static const u8 truncated_qoi[] = {0x71, 0x6f, 0x69, 0x66, 0x00, 0x00, 0x00,
+                                     0x01, 0x00, 0x00, 0x00, 0x01, 0x04};
+  err = (string){0};
+  meta.codec = "stale";
+  assert(!mozzarella_probe(truncated_qoi, sizeof(truncated_qoi), &meta, &err));
+  assert(meta.codec == null && err.len > 0);
+
+  static const u8 oversized_pam[] = "P7\nWIDTH 8001\nHEIGHT 8001\n"
+                                    "DEPTH 1\nMAXVAL 1\nENDHDR\n";
+  err = (string){0};
+  meta.codec = "stale";
+  assert(
+      !mozzarella_probe(oversized_pam, sizeof(oversized_pam) - 1, &meta, &err));
+  assert(meta.codec == null && err.len > 0);
 
   arena_free(arena);
   return 0;

@@ -97,6 +97,17 @@ typedef struct capture {
 //
 //
 
+/**
+ * @brief Validate and count animation frames delivered during safety tests.
+ *
+ * @param context The test capture state.
+ * @param info Animation metadata.
+ * @param frames Delivered frame batch.
+ * @param frame_count Number of frames in @p frames.
+ * @param err Optional error string, or null.
+ *
+ * @return True when the batch invariants hold.
+ */
 static b32 on_batch(void *context, const mozzarella_animation_info_t *info,
                     const mozzarella_frame_t *frames, u32 frame_count,
                     string *err) {
@@ -129,6 +140,17 @@ static b32 on_batch(void *context, const mozzarella_animation_info_t *info,
 //
 //
 
+/**
+ * @brief Exercise every truncation and selected corruptions of an animation.
+ *
+ * @details Checks every prefix length and selected single-byte mutations for
+ * either safe success or an error.
+ *
+ * @param bytes The animation fixture bytes.
+ * @param size The fixture size in bytes.
+ * @param batch_size Frames per callback batch.
+ * @param saw_mid_failure Receives whether a decode failed mid-stream.
+ */
 static void check_fixture(const u8 *bytes, u64 size, u32 batch_size,
                           b32 *saw_mid_failure) {
   assert(size <= 512);
@@ -145,21 +167,23 @@ static void check_fixture(const u8 *bytes, u64 size, u32 batch_size,
     }
   }
 
-  // Header-adjacent mutations are skipped so fuzzing stays on frame payloads.
-  for (u32 i = 80; i < (u32)size; i++) {
-    u8 buf[512];
-    memcpy(buf, bytes, (size_t)size);
-    buf[i] ^= 0xff;
-    capture_t cap = {.batch_cap = batch_size};
-    string err = {0};
-    b32 ok = mozzarella_decode_animation(buf, size, batch_size, on_batch, &cap,
-                                         &err);
-    if (ok) {
-      assert(cap.calls > 0 && cap.frames == cap.info.frame_count);
-    } else {
-      assert(err.len > 0);
-      if (cap.calls > 0)
-        *saw_mid_failure = true;
+  static const u8 masks[] = {0xff, 0x01};
+  for (u32 m = 0; m < sizeof(masks); m++) {
+    for (u32 i = 0; i < (u32)size; i++) {
+      u8 buf[512];
+      memcpy(buf, bytes, (size_t)size);
+      buf[i] ^= masks[m];
+      capture_t cap = {.batch_cap = batch_size};
+      string err = {0};
+      b32 ok = mozzarella_decode_animation(buf, size, batch_size, on_batch,
+                                           &cap, &err);
+      if (ok) {
+        assert(cap.calls > 0 && cap.frames == cap.info.frame_count);
+      } else {
+        assert(err.len > 0);
+        if (cap.calls > 0)
+          *saw_mid_failure = true;
+      }
     }
   }
 }

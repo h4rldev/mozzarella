@@ -7,11 +7,15 @@ lib
 bin
 
 # conjure test symlinks
+/avif
 /bmp
 /core
 /gif
+/heif
 /ico
+/icc
 /jpeg
+/jxl
 /nie
 /pam
 /pnm
@@ -20,6 +24,7 @@ bin
 /safety
 /svg
 /tga
+/tiff
 /wbmp
 /webp
 /compositor
@@ -29,3 +34,4 @@ bin
 /png_anim
 /webp_anim
 /animation_safety
+/animation_file

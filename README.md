@@ -10,7 +10,7 @@ dependency.
 - [Supported formats](#supported-formats)
 - [API](#api)
   - [Animation](#animation)
-- [Planned TODOs](#todos)
+- [Documentation](#documentation)
 - [Build and tests](#build-and-tests)
 - [Dependencies](#dependencies)
 - [License](#license)
@@ -35,6 +35,10 @@ The format is sniffed from the input bytes.
 - PNG, APNG, GIF, BMP, WBMP, NIE, TGA (Wuffs)
 - JPEG (libjpeg-turbo)
 - WebP and animated WebP (libwebp)
+- TIFF (libtiff)
+- AVIF (libavif, still only)
+- HEIF (libheif, still only)
+- JPEG XL (libjxl, still only)
 - SVG (resvg, barebones vector-only; text, embedded rasters, and external
   resources are rejected)
 - ICO and CUR over PNG or BMP payloads (largest directory entry), QOI, PNM
@@ -55,17 +59,40 @@ b32 mozzarella_decode(arena_t *arena, const u8 *bytes, u64 size,
 b32 mozzarella_decode_file(arena_t *arena, const cstr *path,
                            mozzarella_image_t *out, string *err);
 
+b32 mozzarella_probe(const u8 *bytes, u64 size, mozzarella_metadata_t *out,
+                     string *err);
+
 const cstr *mozzarella_codec_name(const u8 *bytes, u64 size);
 
 b32 mozzarella_decode_animation(const u8 *bytes, u64 size, u32 batch_size,
                                 mozzarella_batch_fn on_batch, void *context,
                                 string *err);
+
+b32 mozzarella_decode_animation_file(const cstr *path, u32 batch_size,
+                                     mozzarella_batch_fn on_batch,
+                                     void *context, string *err);
+
+b32 mozzarella_ico_list(const u8 *bytes, u64 size,
+                        mozzarella_ico_entry_t *entries, u32 capacity,
+                        u32 *entry_count, string *err);
+
+b32 mozzarella_ico_decode_index(arena_t *arena, const u8 *bytes, u64 size,
+                                u32 index, mozzarella_image_t *out,
+                                string *err);
+
+b32 mozzarella_ico_decode_size(arena_t *arena, const u8 *bytes, u64 size,
+                               u32 width, u32 height,
+                               mozzarella_image_t *out, string *err);
 ```
 
 `mozzarella_codec_name` uses the same sniff path as decoding and returns a
 static name such as `"png"` or `"jpeg"`, or null. There is no global state and
-no teardown call. `mozzarella_decode_file` releases its temporary file buffer
-before returning.
+no teardown call. `mozzarella_probe` reads header and animation metadata without
+allocating pixels. `mozzarella_decode_file` and
+`mozzarella_decode_animation_file` release their temporary file buffers before
+returning. For ICO/CUR inputs, `mozzarella_decode` keeps selecting the largest
+directory entry; `mozzarella_ico_list` exposes entries and the selection
+helpers decode by zero-based index or exact dimensions.
 
 ### Animation
 
@@ -89,21 +116,18 @@ infinite; the caller applies the repeat policy.
   decoding, preserving a callback-set error or setting a generic abort error.
 - Temporary decode and batch storage is released before the call returns.
 
-## TODOs
+## Documentation
 
-- [ ] Extend documentation.
-- [ ] Metadata probe API exposing format name, dimensions, frame count, loop
-  count, and basic orientation metadata without decoding pixels.
-- [ ] EXIF orientation handling, exposing orientation metadata so consumers can
-  orient pixels or textures without forcing a transform in the decoder.
-- [ ] Animation file helper matching `mozzarella_decode_file`, so callers can
-  decode an animation from a path without buffering the file themselves.
-- [ ] ICO/CUR directory listing and per-size decoding instead of always
-  choosing the largest entry.
-- [ ] ICC color profile handling.
-- [ ] TIFF decoding.
-- [ ] AVIF/HEIF decoding.
-- [ ] JPEG XL decoding.
+The public API reference is generated from `Doxyfile` into `docs/api/` for
+Context7 and into flat wiki pages under `docs/wiki/` for the Codeberg and GitHub
+wikis. Regenerate both trees from the repository root with:
+
+```sh
+nix shell nixpkgs#doxygen nixpkgs#pandoc -c bash scripts/gen-docs.sh
+```
+
+See `docs/README.md` for the layout and wiki sync secrets. CI regenerates the
+docs on GitHub and fails on Doxygen warnings or stale tracked pages.
 
 ## Build and tests
 
@@ -138,6 +162,11 @@ Libraries, with pkg-config module names:
 - [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) (`libturbojpeg`)
 - [libwebp](https://chromium.googlesource.com/webm/libwebp) (`libwebpdecoder`,
   `libwebpdemux`)
+- [Little CMS](https://www.littlecms.com/) (`lcms2`)
+- [libtiff](https://libtiff.gitlab.io/libtiff/) (`libtiff-4`)
+- [libavif](https://github.com/AOMediaCodec/libavif) (`libavif`)
+- [libheif](https://github.com/strukturag/libheif) (`libheif`)
+- [libjxl](https://github.com/libjxl/libjxl) (`libjxl`)
 - [resvg](https://github.com/linebender/resvg) (`resvg`)
 
 ## License

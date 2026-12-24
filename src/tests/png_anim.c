@@ -7,6 +7,7 @@
 #include <htils/string.h>
 
 #include <mozzarella/animation.h>
+#include <mozzarella/probe.h>
 #include <mozzarella/types.h>
 
 /***********************************/
@@ -70,6 +71,17 @@ typedef struct capture {
 //
 //
 
+/**
+ * @brief Record APNG frames and delays delivered to a callback.
+ *
+ * @param context The test capture state.
+ * @param info Animation metadata.
+ * @param frames Delivered frame batch.
+ * @param frame_count Number of frames in @p frames.
+ * @param err Optional error string, or null.
+ *
+ * @return Always true.
+ */
 static b32 on_batch(void *context, const mozzarella_animation_info_t *info,
                     const mozzarella_frame_t *frames, u32 frame_count,
                     string *err) {
@@ -106,6 +118,14 @@ int main(void) {
   assert(cap.info.width == 2 && cap.info.height == 1);
   assert(cap.info.frame_count == 4 && cap.info.loop_count == 2);
 
+  mozzarella_metadata_t meta = {0};
+  err = (string){0};
+  assert(mozzarella_probe(apng, sizeof(apng), &meta, &err));
+  assert(strcmp(meta.codec, "png") == 0);
+  assert(meta.width == 2 && meta.height == 1);
+  assert(meta.frame_count == 4 && meta.loop_count == 2);
+  assert(meta.orientation == 0);
+
   assert(cap.delay_nums[0] == 5 && cap.delay_dens[0] == 100);
   assert(cap.delay_nums[1] == 6 && cap.delay_dens[1] == 100);
   assert(cap.delay_nums[2] == 7 && cap.delay_dens[2] == 30);
@@ -126,6 +146,14 @@ int main(void) {
   assert(cap.info.width == 1 && cap.info.height == 1);
   assert(cap.info.frame_count == 1 && cap.info.loop_count == 1);
   assert(cap.delay_nums[0] == 0 && cap.delay_dens[0] == 1);
+
+  meta = (mozzarella_metadata_t){0};
+  err = (string){0};
+  assert(mozzarella_probe(static_png, sizeof(static_png), &meta, &err));
+  assert(strcmp(meta.codec, "png") == 0);
+  assert(meta.width == 1 && meta.height == 1);
+  assert(meta.frame_count == 1 && meta.loop_count == 1);
+  assert(meta.orientation == 0);
   const u8 red[] = {255, 0, 0, 255};
   assert(memcmp(cap.pixels, red, sizeof(red)) == 0);
   return 0;

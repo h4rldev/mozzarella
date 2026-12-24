@@ -28,6 +28,17 @@ typedef struct capture {
 //
 //
 
+/**
+ * @brief Record batches and pixels from the frame batch driver.
+ *
+ * @param context The test capture state.
+ * @param info Animation metadata.
+ * @param frames Delivered frame batch.
+ * @param frame_count Number of frames in @p frames.
+ * @param err Optional error string, or null.
+ *
+ * @return False when the test requests an abort, true otherwise.
+ */
 static b32 capture_batch(void *context, const mozzarella_animation_info_t *info,
                          const mozzarella_frame_t *frames, u32 frame_count,
                          string *err) {

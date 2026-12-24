@@ -26,6 +26,17 @@ typedef struct capture {
 //
 //
 
+/**
+ * @brief Copy animation metadata and the first frame from a callback.
+ *
+ * @param context The test capture state.
+ * @param info Animation metadata.
+ * @param frames Delivered frame batch.
+ * @param frame_count Number of frames in @p frames.
+ * @param err Optional error string, or null.
+ *
+ * @return False when the test requests an abort, true otherwise.
+ */
 static b32 capture_animation(void *context,
                              const mozzarella_animation_info_t *info,
                              const mozzarella_frame_t *frames, u32 frame_count,

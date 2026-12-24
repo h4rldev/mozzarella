@@ -1,0 +1,73 @@
+name: Docs
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Nix
+        uses: cachix/install-nix-action@v31
+
+      - name: Regenerate docs
+        run: nix shell nixpkgs#doxygen nixpkgs#pandoc -c bash scripts/gen-docs.sh
+
+      - name: Check tracked docs are current
+        run: |
+          if [ -n "$(git status --porcelain -- docs)" ]; then
+            git status --short -- docs
+            git diff -- docs
+            echo "docs are stale; run: nix shell nixpkgs#doxygen nixpkgs#pandoc -c bash scripts/gen-docs.sh"
+            exit 1
+          fi
+
+  wiki:
+    needs: check
+    if: github.event_name == 'push' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Publish wiki mirrors
+        env:
+          GH_WIKI_TOKEN: ${{ secrets.GH_WIKI_TOKEN }}
+          CODEBERG_WIKI_TOKEN: ${{ secrets.CODEBERG_WIKI_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          sync_wiki() {
+            local label=$1 url=$2 dir="$RUNNER_TEMP/wiki-$1"
+            if [ -z "$url" ]; then
+              echo "Skipping $label wiki: missing token secret"
+              return
+            fi
+            rm -rf "$dir"
+            git clone "$url" "$dir"
+            find "$dir" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+            cp docs/wiki/*.md "$dir/"
+            git -C "$dir" add -A
+            if git -C "$dir" diff --cached --quiet; then
+              echo "$label wiki is already current"
+              return
+            fi
+            git -C "$dir" -c user.name="github-actions[bot]" \
+              -c user.email="github-actions[bot]@users.noreply.github.com" \
+              commit -m "docs: sync wiki pages"
+            git -C "$dir" push
+          }
+
+          if [ -n "$GH_WIKI_TOKEN" ]; then
+            sync_wiki github "https://x-access-token:${GH_WIKI_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git"
+          else
+            echo "Skipping GitHub wiki: missing GH_WIKI_TOKEN secret"
+          fi
+
+          if [ -n "$CODEBERG_WIKI_TOKEN" ]; then
+            sync_wiki codeberg "https://h4rl:${CODEBERG_WIKI_TOKEN}@codeberg.org/h4rl/mozzarella.wiki.git"
+          else
+            echo "Skipping Codeberg wiki: missing CODEBERG_WIKI_TOKEN secret"
+          fi

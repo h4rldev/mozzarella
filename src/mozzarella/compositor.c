@@ -13,6 +13,19 @@
 
 /***********************************/
 
+/**
+ * @brief Validate compositor, frame, and output arguments.
+ *
+ * @details Zeros @p out_pixels before checking the frame and validates disposal
+ * and blend modes.
+ *
+ * @param comp The compositor to check.
+ * @param frame The frame to validate.
+ * @param out_pixels Receives null before validation.
+ * @param err Optional error string, or null.
+ *
+ * @return True when the arguments are valid, false otherwise.
+ */
 static b32 compositor_args_ok(const mozzarella_compositor_t *comp,
                               const mozzarella_raw_frame_t *frame,
                               const u8 **out_pixels, string *err) {
@@ -69,6 +82,16 @@ static b32 compositor_args_ok(const mozzarella_compositor_t *comp,
 //
 //
 
+/**
+ * @brief Clear a canvas rectangle to transparent black.
+ *
+ * @param canvas The RGBA8 canvas pixels.
+ * @param canvas_width Canvas width in pixels.
+ * @param x Rectangle left coordinate.
+ * @param y Rectangle top coordinate.
+ * @param width Rectangle width in pixels.
+ * @param height Rectangle height in pixels.
+ */
 static void clear_rect(u8 *canvas, u32 canvas_width, u32 x, u32 y, u32 width,
                        u32 height) {
   u64 row_bytes = (u64)width * 4u;
@@ -82,6 +105,15 @@ static void clear_rect(u8 *canvas, u32 canvas_width, u32 x, u32 y, u32 width,
 //
 //
 
+/**
+ * @brief Blend a straight RGBA8 source pixel over a destination pixel.
+ *
+ * @details Uses straight RGBA8 compositing, ignores transparent sources, and
+ * rounds channels to the nearest value.
+ *
+ * @param dst Destination pixel, updated in place.
+ * @param src Source pixel.
+ */
 static void blend_over_pixel(u8 *dst, const u8 *src) {
   u32 sa = src[3];
   if (sa == 0)
@@ -105,6 +137,7 @@ static void blend_over_pixel(u8 *dst, const u8 *src) {
         (u64)src[channel] * sa * 255u + (u64)dst[channel] * da * (255u - sa);
     dst[channel] = (u8)((num + den / 2u) / den);
   }
+
   dst[3] = (u8)out_a;
 }
 
@@ -147,26 +180,27 @@ b32 mozzarella_compositor_draw(mozzarella_compositor_t *comp,
     return false;
 
   u64 canvas_bytes = (u64)comp->width * (u64)comp->height * 4u;
-
   if (comp->has_disposal) {
-    if (comp->disposal == MOZZARELLA_DISPOSAL_BACKGROUND) {
+    if (comp->disposal == MOZZARELLA_DISPOSAL_BACKGROUND)
       clear_rect(comp->canvas, comp->width, comp->disposal_x, comp->disposal_y,
                  comp->disposal_width, comp->disposal_height);
-    } else if (comp->disposal == MOZZARELLA_DISPOSAL_PREVIOUS) {
+    else if (comp->disposal == MOZZARELLA_DISPOSAL_PREVIOUS) {
       if (!comp->has_previous) {
         mozzarella_error_set(err, "animation previous frame is missing");
         return false;
       }
+
       memcpy(comp->canvas, comp->previous, (size_t)canvas_bytes);
       comp->has_previous = false;
     }
+
     comp->has_disposal = false;
   }
 
   if (frame->disposal == MOZZARELLA_DISPOSAL_PREVIOUS) {
-    if (!comp->previous) {
+    if (!comp->previous)
       comp->previous = arena_alloc(comp->arena, u8, canvas_bytes);
-    }
+
     memcpy(comp->previous, comp->canvas, (size_t)canvas_bytes);
     comp->has_previous = true;
   }
@@ -178,12 +212,11 @@ b32 mozzarella_compositor_draw(mozzarella_compositor_t *comp,
     u8 *dst = comp->canvas + ((u64)(frame->y + row) * canvas_stride) +
               (u64)frame->x * 4u;
 
-    if (frame->blend == MOZZARELLA_BLEND_SOURCE) {
+    if (frame->blend == MOZZARELLA_BLEND_SOURCE)
       memcpy(dst, src, (size_t)frame_stride);
-    } else {
+    else
       for (u32 column = 0; column < frame->width; column++)
         blend_over_pixel(dst + (u64)column * 4u, src + (u64)column * 4u);
-    }
   }
 
   comp->has_disposal = true;
