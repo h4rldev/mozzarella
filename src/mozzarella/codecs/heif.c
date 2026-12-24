@@ -1,7 +1,6 @@
 /***********************************/
 
 #include <stdint.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include <libheif/heif.h>
@@ -326,18 +325,17 @@ b32 mozzarella_codec_heif_probe(const u8 *bytes, u64 size,
     heif_item_id metadata_id = 0;
     if (heif_image_handle_get_list_of_metadata_block_IDs(handle, "Exif",
                                                          &metadata_id, 1) > 0) {
-      size_t profile_size =
+      size_t metadata_size =
           heif_image_handle_get_metadata_size(handle, metadata_id);
-      if (profile_size >= 8u && profile_size <= MiB(1)) {
-        u8 *profile = malloc(profile_size);
-        if (profile) {
-          if (heif_image_handle_get_metadata(handle, metadata_id, profile)
-                  .code == heif_error_Ok)
-            out->orientation =
-                mozzarella_probe_exif_orientation(profile, profile_size);
+      if (metadata_size >= 8u && metadata_size <= MiB(1)) {
+        arena_t *scratch = arena_new((u64)metadata_size + KiB(4), KiB(4));
+        u8 *metadata = arena_alloc(scratch, u8, (u64)metadata_size);
+        if (heif_image_handle_get_metadata(handle, metadata_id, metadata)
+                .code == heif_error_Ok)
+          out->orientation =
+              mozzarella_probe_exif_orientation(metadata, metadata_size);
 
-          free(profile);
-        }
+        arena_free(scratch);
       }
     }
   }
