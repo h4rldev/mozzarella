@@ -23,9 +23,15 @@ project {
     linker "mold"
     include "include"
     src "src/mozzarella"
+    c_flags "-DHTILS_THREAD_SAFE"
     pkg_config htils-threadsafe lcms2 wuffs libturbojpeg libjxl libwebpdecoder libwebpdemux libtiff-4 libavif libheif resvg 
   }
 
+  generate_pc {
+    cflags "-DHTILS_THREAD_SAFE"
+    requires "htils-threadsafe"
+  }
+  
   // co-built sibling conjure projects; each name maps to a directory holding
   // its own conjure.kdl, built in the same `conjure build` invocation
   //   sibling_name "libs/sibling_name"
