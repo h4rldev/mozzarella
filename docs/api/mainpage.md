@@ -1,172 +1,79 @@
 # mozzarella
 
-A small C image decoder that turns encoded bytes into non-premultiplied RGBA8 pixels. It is codec-only: no rendering, windowing, texture objects, or GUI dependency.
-
-## Table of contents
-
-- Pixel contract
-
-- Supported formats
-
-- API
-
-  - Animation
-
-- Documentation
-
-- Build and tests
-
-- Dependencies
-
-- License
+A small C image decoder that turns encoded bytes into non-premultiplied RGBA8 pixels. It has no rendering, windowing, texture, or GUI dependency, and no global state or teardown call.
 
 ## Pixel contract
 
-`mozzarella_image_t` holds `pixels`, `width`, and `height`. Pixels are RGBA8, non-premultiplied, row-major, top-left origin, exactly `width * height * 4` bytes with no padding or stride.
+mozzarella_image_t holds `pixels`, `width`, and `height`. Pixels are straight RGBA8, row-major, top-left origin, exactly `width * height * 4` bytes with no padding or stride. Decoded output lives in the caller's arena.
 
-The decode limit is 64,000,000 pixels. Invalid, truncated, or oversized input returns false, zeroes `out`, and sets a short static error when `err` is non-null.
+The decode limit is MOZZARELLA_MAX_PIXELS. Invalid, truncated, or oversized input returns false, zeroes the output, and sets a short static error when non-null.
 
-Static output lives in the caller's arena. Animation frame pixels are borrowed, full-canvas RGBA8 images valid only until the batch callback returns.
+## Public headers
 
-## Supported formats
+### Umbrella (mozzarella.h)
 
-The format is sniffed from the input bytes.
+Include `<mozzarella.h>` to pull in every public header. It includes animation.h, codecs.h, decode.h, error.h, file.h, ico.h, limits.h, probe.h, sniff.h, and types.h.
 
-- PNG, APNG, GIF, BMP, WBMP, NIE, TGA (Wuffs)
+### Types (mozzarella/types.h)
 
-- JPEG (libjpeg-turbo)
+Defines mozzarella_image_t, mozzarella_metadata_t, mozzarella_animation_info_t, mozzarella_frame_t, mozzarella_ico_entry_t, mozzarella_ico_format_t, mozzarella_codec_t, mozzarella_codec_decode_fn, and mozzarella_batch_fn.
 
-- WebP and animated WebP (libwebp)
+### Decoding (mozzarella/decode.h)
 
-- TIFF (libtiff)
+Decode encoded bytes with mozzarella_decode and read the sniffed format name with mozzarella_codec_name.
 
-- AVIF (libavif, still only)
+### File decoding (mozzarella/file.h)
 
-- HEIF (libheif, still only)
+Decode a file with mozzarella_decode_file or one animation cycle with mozzarella_decode_animation_file. Both release their temporary file buffers before returning.
 
-- JPEG XL (libjxl, still only)
+### Metadata probing (mozzarella/probe.h)
 
-- SVG (resvg, barebones vector-only; text, embedded rasters, and external resources are rejected)
+Read header and animation metadata without allocating pixels using mozzarella_probe. Parse an EXIF-style orientation with mozzarella_probe_exif_orientation.
 
-- ICO and CUR over PNG or BMP payloads (largest directory entry), QOI, PNM (P1-P6), PAM (P7) (in-tree)
+### Animation (mozzarella/animation.h)
 
-Static decoding returns the first frame of animated GIF, APNG, and WebP. The animation API decodes one complete cycle for those formats; other formats produce a one-frame cycle. SVG animation is not evaluated.
+Decode one complete animation cycle in caller-sized batches with mozzarella_decode_animation and the mozzarella_batch_fn callback. Frame pixels are borrowed and valid only during the callback.
 
-## API
+### ICO and CUR directories (mozzarella/ico.h)
 
-``` c
-#include <mozzarella.h>
+List directory entries with mozzarella_ico_list, decode one entry by index with mozzarella_ico_decode_index, or decode the first entry matching exact dimensions with mozzarella_ico_decode_size.
 
-b32 mozzarella_decode(arena_t *arena, const u8 *bytes, u64 size,
-                      mozzarella_image_t *out, string *err);
+### Errors (mozzarella/error.h)
 
-b32 mozzarella_decode_file(arena_t *arena, const cstr *path,
-                           mozzarella_image_t *out, string *err);
+Set a static error string with mozzarella_error_set.
 
-b32 mozzarella_probe(const u8 *bytes, u64 size, mozzarella_metadata_t *out,
-                     string *err);
+### Limits (mozzarella/limits.h)
 
-const cstr *mozzarella_codec_name(const u8 *bytes, u64 size);
+Defines MOZZARELLA_MAX_PIXELS and the shared dimension and allocation check mozzarella_image_prepare.
 
-b32 mozzarella_decode_animation(const u8 *bytes, u64 size, u32 batch_size,
-                                mozzarella_batch_fn on_batch, void *context,
-                                string *err);
+### Sniffing (mozzarella/sniff.h)
 
-b32 mozzarella_decode_animation_file(const cstr *path, u32 batch_size,
-                                     mozzarella_batch_fn on_batch,
-                                     void *context, string *err);
+Select a codec descriptor with mozzarella_sniff. The same sniff path drives decoding, probing, and mozzarella_codec_name.
 
-b32 mozzarella_ico_list(const u8 *bytes, u64 size,
-                        mozzarella_ico_entry_t *entries, u32 capacity,
-                        u32 *entry_count, string *err);
+## Codec headers (mozzarella/codecs.h)
 
-b32 mozzarella_ico_decode_index(arena_t *arena, const u8 *bytes, u64 size,
-                                u32 index, mozzarella_image_t *out,
-                                string *err);
+Codec-specific entry points are grouped under `codecs.h`:
 
-b32 mozzarella_ico_decode_size(arena_t *arena, const u8 *bytes, u64 size,
-                               u32 width, u32 height,
-                               mozzarella_image_t *out, string *err);
-```
+- mozzarella/codecs/wuffs.h for PNG, APNG, GIF, BMP, WBMP, NIE, and TGA.
 
-`mozzarella_codec_name` uses the same sniff path as decoding and returns a static name such as `"png"` or `"jpeg"`, or null. There is no global state and no teardown call. `mozzarella_probe` reads header and animation metadata without allocating pixels. `mozzarella_decode_file` and `mozzarella_decode_animation_file` release their temporary file buffers before returning. For ICO/CUR inputs, `mozzarella_decode` keeps selecting the largest directory entry; `mozzarella_ico_list` exposes entries and the selection helpers decode by zero-based index or exact dimensions.
+- mozzarella/codecs/jpeg.h for JPEG.
 
-### Animation
+- mozzarella/codecs/webp.h for WebP and animated WebP.
 
-``` c
-typedef b32 (*mozzarella_batch_fn)(void *context,
-                                   const mozzarella_animation_info_t *info,
-                                   const mozzarella_frame_t *frames,
-                                   u32 frame_count, string *err);
-```
+- mozzarella/codecs/tiff.h for TIFF.
 
-`mozzarella_decode_animation` decodes one complete cycle in playback order and never repeats it. `info->loop_count` is the total cycle count, with `0` meaning infinite; the caller applies the repeat policy.
+- mozzarella/codecs/avif.h for still AVIF.
 
-- `batch_size` is 1 to `MOZZARELLA_MAX_BATCH_FRAMES` (16). Every callback receives exactly `batch_size` frames except the final partial batch. `width * height * batch_size` must stay within the 64,000,000-pixel limit.
+- mozzarella/codecs/heif.h for still HEIF.
 
-- Frame delay is `delay_num / delay_den` seconds with a nonzero denominator; static inputs produce one frame with delay `0/1` and `loop_count` 1.
+- mozzarella/codecs/jxl.h for still JPEG XL.
 
-- Frame pixels are valid only during the callback. Returning false aborts decoding, preserving a callback-set error or setting a generic abort error.
+- mozzarella/codecs/svg.h for SVG.
 
-- Temporary decode and batch storage is released before the call returns.
+- mozzarella/codecs/ico.h for ICO and CUR payloads.
 
-## Documentation
+- mozzarella/codecs/qoi.h for QOI.
 
-The API reference is published at https://mozzarella.h4rl.dev and generated from `Doxyfile` into `docs/api/` for Context7 and into flat wiki pages under `docs/wiki/` for the Codeberg and GitHub wikis. Regenerate both trees from the repository root with:
+- mozzarella/codecs/pnm.h for PNM.
 
-``` c
-nix shell nixpkgs#doxygen nixpkgs#pandoc -c bash scripts/gen-docs.sh
-```
-
-CI regenerates the docs on GitHub and fails on Doxygen warnings or stale tracked pages. Pushes to the default branch and tags deploy the HTML reference to Cloudflare Pages.
-
-## Build and tests
-
-Install the dependencies so `pkg-config` can find them, then build and test with Conjure:
-
-``` c
-conjure as debug build
-conjure as debug test png
-```
-
-The repo has direnv enabled, so Nix users can load the shell automatically when entering the directory. If you are not using direnv, run `nix develop` instead.
-
-Tests live in `src/tests/` with embedded fixtures. The debug profile enables ASan, UBSan, and LSan.
-
-## Dependencies
-
-Build tools:
-
-- Conjure
-
-- C compiler with GNU11 support
-
-- mold linker
-
-- pkg-config
-
-Libraries, with pkg-config module names:
-
-- htils (`htils-threadsafe`)
-
-- Wuffs (`wuffs`)
-
-- libjpeg-turbo (`libturbojpeg`)
-
-- libwebp (`libwebpdecoder`, `libwebpdemux`)
-
-- Little CMS (`lcms2`)
-
-- libtiff (`libtiff-4`)
-
-- libavif (`libavif`)
-
-- libheif (`libheif`)
-
-- libjxl (`libjxl`)
-
-- resvg (`resvg`)
-
-## License
-
-mozzarella is licensed under the BSD-3-Clause License - See [LICENSE](LICENSE) for details.
+- mozzarella/codecs/pam.h for PAM.

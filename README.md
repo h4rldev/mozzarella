@@ -6,14 +6,14 @@ dependency.
 
 ## Table of contents
 
-- <a href="#pixel-contract">Pixel contract</a>
-- <a href="#supported-formats">Supported formats</a>
-- <a href="#api">API</a>
-  - <a href="#animation">Animation</a>
-- <a href="#documentation">Documentation</a>
-- <a href="#build-and-tests">Build and tests</a>
-- <a href="#dependencies">Dependencies</a>
-- <a href="#license">License</a>
+- [Pixel contract](#pixel-contract)
+- [Supported formats](#supported-formats)
+- [API](#api)
+  - [Animation](#animation)
+- [Documentation](#documentation)
+- [Build and tests](#build-and-tests)
+- [Dependencies](#dependencies)
+- [License](#license)
 
 ## Pixel contract
 
